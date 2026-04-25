@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STEM Study Coach</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121933;
+      --panel-2: #1a2447;
+      --text: #ecf2ff;
+      --muted: #a8b3cf;
+      --accent: #6ee7ff;
+      --accent-2: #8b5cf6;
+      --good: #22c55e;
+      --bad: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, sans-serif;
+      background: radial-gradient(circle at top, #18244e 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap {
+      width: min(980px, 92vw);
+      margin: 32px auto;
+      display: grid;
+      gap: 20px;
+    }
+    .hero, .panel {
+      background: rgba(18, 25, 51, 0.92);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.28);
+      backdrop-filter: blur(12px);
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    .hero h1 { font-size: clamp(2rem, 4vw, 3.4rem); margin-bottom: 10px; }
+    .sub { color: var(--muted); max-width: 700px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 20px; }
+    @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.95rem; margin-bottom: 8px; color: var(--muted); }
+    input, select, textarea, button {
+      font: inherit;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 14px 16px;
+      background: #0f1730;
+      color: var(--text);
+      margin-bottom: 14px;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    button {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #07111d;
+      font-weight: 700;
+      padding: 14px 18px;
+      cursor: pointer;
+      border: none;
+    }
+    button.secondary {
+      background: #24325f;
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .stack { display: flex; gap: 12px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-right: 8px;
+      margin-bottom: 8px;
+    }
+    .card {
+      background: var(--panel-2);
+      border-radius: 18px;
+      padding: 18px;
+      margin-top: 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .question { font-size: 1.1rem; font-weight: 700; }
+    .choices { display: grid; gap: 10px; margin: 14px 0; }
+    .choice {
+      background: #111936;
+      color: var(--text);
+      text-align: left;
+      padding: 12px 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .choice.correct { outline: 2px solid var(--good); }
+    .choice.wrong { outline: 2px solid var(--bad); }
+    .muted { color: var(--muted); }
+    .score {
+      font-size: 2.3rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 8px 0 0;
+    }
+    .plan li { margin-bottom: 10px; line-height: 1.4; }
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .hud .card {
+      margin-top: 0;
+      text-align: center;
+      padding: 14px;
+    }
+    .hud-label {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-bottom: 6px;
+    }
+    .hud-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+    .timer-hot { color: var(--warn); }
+    .effect-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 50;
+    }
+    .burst, .drop {
+      position: absolute;
+      border-radius: 999px;
+      opacity: 0.95;
+      animation-fill-mode: forwards;
+    }
+    .burst {
+      width: 10px;
+      height: 10px;
+      animation: explode 900ms ease-out forwards;
+    }
+    .drop {
+      width: 12px;
+      height: 28px;
+      background: linear-gradient(180deg, #8aff00, #6bd400);
+      animation: fall 1400ms linear forwards;
+      box-shadow: 0 0 18px rgba(138,255,0,0.5);
+    }
+    .flash-good, .flash-bad {
+      animation: flashFade 650ms ease-out forwards;
+    }
+    .flash-good { background: rgba(139, 92, 246, 0.18); }
+    .flash-bad { background: rgba(138, 255, 0, 0.16); }
+    .ka-chow {
+      position: fixed;
+      left: 50%;
+      top: 16%;
+      transform: translateX(-50%) scale(0.7);
+      font-size: clamp(2rem, 8vw, 5rem);
+      font-weight: 900;
+      color: #ffd54a;
+      text-shadow: 0 0 20px rgba(255, 213, 74, 0.7), 0 0 40px rgba(255, 100, 100, 0.35);
+      opacity: 0;
+      z-index: 60;
+      animation: popText 1200ms ease-out forwards;
+    }
+    @keyframes explode {
+      from { transform: translateY(0) scale(0.6); opacity: 1; }
+      to { transform: translate(var(--dx), var(--dy)) scale(1.8); opacity: 0; }
+    }
+    @keyframes fall {
+      from { transform: translateY(-15vh) rotate(0deg); opacity: 0.9; }
+      to { transform: translateY(110vh) rotate(50deg); opacity: 0; }
+    }
+    @keyframes flashFade {
+      from { opacity: 1; }
+      to { opacity: 0; }
+    }
+    @keyframes popText {
+      0% { opacity: 0; transform: translateX(-50%) scale(0.5); }
+      20% { opacity: 1; transform: translateX(-50%) scale(1); }
+      100% { opacity: 0; transform: translateX(-50%) scale(1.15); }
+    }
+    @media (max-width: 640px) {
+      .hud { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="effectLayer" class="effect-layer"></div>
+  <div class="wrap">
+    <section class="hero">
+      <div class="pill">⚡ OpenClaw demo</div>
+      <h1>STEM Study Coach</h1>
+      <p class="sub">A tiny AI-style learning app that turns a topic into a quiz, explains the answers, and creates a short study plan. It is fast to demo and easy to customize live.</p>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Create a lesson</h2>
+        <label for="topic">Topic</label>
+        <input id="topic" value="Newton's Laws" />
+
+        <label for="level">Skill level</label>
+        <select id="level">
+          <option>Beginner</option>
+          <option selected>Intermediate</option>
+          <option>Advanced</option>
+        </select>
+
+        <label for="goal">Goal</label>
+        <textarea id="goal">I want to understand the basics well enough to solve simple physics problems.</textarea>
+
+        <div class="stack">
+          <button id="generateBtn">Generate study session</button>
+          <button id="aiGenerateBtn" class="secondary">Generate any topic</button>
+          <button id="newRoundBtn" class="secondary">New round</button>
+          <button id="shuffleBtn" class="secondary">Try another topic</button>
+        </div>
+
+        <div class="card" id="overview"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Why this is a good demo</h2>
+        <div class="pill">Interactive</div>
+        <div class="pill">Useful</div>
+        <div class="pill">Easy to modify live</div>
+        <div class="pill">Shows AI + app building</div>
+        <p class="sub">During the demo, ask your son to name any STEM topic. Then change the topic live, regenerate the questions, and show how quickly the app adapts.</p>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Quiz</h2>
+      <div class="stack" style="margin-bottom: 10px;">
+        <button id="challengeBtn" class="secondary">Start challenge mode</button>
+        <button id="resetChallengeBtn" class="secondary">Reset streak</button>
+      </div>
+      <div class="hud">
+        <div class="card">
+          <div class="hud-label">Mode</div>
+          <div class="hud-value" id="modeValue">Practice</div>
+        </div>
+        <div class="card">
+          <div class="hud-label">Time left</div>
+          <div class="hud-value" id="timerValue">--</div>
+        </div>
+        <div class="card">
+          <div class="hud-label">Streak</div>
+          <div class="hud-value" id="streakValue">0</div>
+        </div>
+      </div>
+      <div id="quiz"></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Score + Explanation</h2>
+        <div id="results" class="muted">Generate a study session to begin.</div>
+      </div>
+      <div class="panel">
+        <h2>Mini study plan</h2>
+        <div id="plan"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const topicPresets = {
+      "Newton's Laws": {
+        summary: "Newton's Laws explain how forces affect motion. They connect inertia, acceleration, mass, and action-reaction pairs.",
+        concepts: ["Inertia", "Force = mass × acceleration", "Action and reaction pairs"],
+        quizPool: [
+          {
+            q: "Which law explains why a hockey puck keeps sliding on ice until friction slows it down?",
+            options: ["Newton's First Law", "Newton's Second Law", "Newton's Third Law", "Law of Gravitation"],
+            answer: 0,
+            why: "The First Law describes inertia. Objects keep their motion unless acted on by an outside force."
+          },
+          {
+            q: "If the same force is applied to two objects, which one accelerates more?",
+            options: ["The more massive object", "Both accelerate the same", "The less massive object", "The one moving faster already"],
+            answer: 2,
+            why: "From F = ma, acceleration equals force divided by mass. Lower mass means greater acceleration for the same force."
+          },
+          {
+            q: "When you push on a wall, why do you feel force back on your hand?",
+            options: ["The wall stores energy", "Gravity pushes back", "Because of Newton's Third Law", "Because your hand slows down"],
+            answer: 2,
+            why: "The Third Law says every action has an equal and opposite reaction. Your push and the wall's push happen together."
+          },
+          {
+            q: "If no net force acts on an object, what happens?",
+            options: ["It must stop immediately", "It keeps its current motion", "It speeds up forever", "It changes mass"],
+            answer: 1,
+            why: "With zero net force, velocity stays constant. That is Newton's First Law again."
+          },
+          {
+            q: "What happens to acceleration if force doubles while mass stays the same?",
+            options: ["It halves", "It stays the same", "It doubles", "It becomes zero"],
+            answer: 2,
+            why: "From F = ma, doubling the force doubles the acceleration when mass is constant."
+          }
+        ],
+        plan: [
+          "Spend 10 minutes drawing force diagrams for simple everyday situations.",
+          "Solve 3 short F = ma problems with different masses and forces.",
+          "Explain all three laws out loud using your own examples."
+        ]
+      },
+      "Python Loops": {
+        summary: "Loops repeat instructions. In Python, for loops are great for collections and ranges, while while loops repeat until a condition changes.",
+        concepts: ["for loops", "while loops", "iteration"],
+        quizPool: [
+          {
+            q: "Which loop is best when you want to visit every item in a list?",
+            options: ["if loop", "for loop", "while loop", "try loop"],
+            answer: 1,
+            why: "A for loop is designed to iterate through each item in a collection."
+          },
+          {
+            q: "What is the biggest risk in a while loop?",
+            options: ["Too much indentation", "It cannot use variables", "An infinite loop", "It only works on numbers"],
+            answer: 2,
+            why: "If the condition never becomes false, the loop keeps running forever."
+          },
+          {
+            q: "What does range(5) produce in a for loop?",
+            options: ["1 through 5", "0 through 4", "0 through 5", "Only the number 5"],
+            answer: 1,
+            why: "range(5) starts at 0 and stops before 5, so it gives 0, 1, 2, 3, 4."
+          },
+          {
+            q: "Which keyword skips to the next loop iteration?",
+            options: ["break", "continue", "return", "pass"],
+            answer: 1,
+            why: "continue skips the rest of the current iteration and moves to the next one."
+          },
+          {
+            q: "When should you usually use a while loop?",
+            options: ["When the repeat count is unknown ahead of time", "Only for lists", "Only for strings", "Never in Python"],
+            answer: 0,
+            why: "while loops fit cases where repetition depends on a changing condition."
+          }
+        ],
+        plan: [
+          "Write one for loop that prints squares from 1 to 10.",
+          "Write one while loop that counts down from 5.",
+          "Refactor one while loop into a for loop and explain why it works."
+        ]
+      },
+      "DNA and Genetics": {
+        summary: "DNA stores biological instructions. Genes are sections of DNA, and inherited traits depend on which gene variants are passed on.",
+        concepts: ["DNA", "genes", "inheritance"],
+        quizPool: [
+          {
+            q: "What is a gene?",
+            options: ["A type of cell", "A section of DNA with instructions", "A chromosome pair", "A protein factory"],
+            answer: 1,
+            why: "Genes are segments of DNA that contain instructions used by cells."
+          },
+          {
+            q: "Where is DNA mainly stored in human cells?",
+            options: ["In the nucleus", "In the ribosome", "In the bloodstream", "In the skin only"],
+            answer: 0,
+            why: "Most DNA in human cells is located in the nucleus."
+          },
+          {
+            q: "Why can siblings look different even with the same parents?",
+            options: ["They do not inherit genes", "DNA changes completely", "They inherit different gene combinations", "Only one parent contributes traits"],
+            answer: 2,
+            why: "Siblings get different combinations of parental genes, which changes visible traits."
+          },
+          {
+            q: "What carries hereditary information?",
+            options: ["Water", "DNA", "Oxygen", "Bone marrow only"],
+            answer: 1,
+            why: "DNA is the molecule that stores hereditary information in living things."
+          },
+          {
+            q: "What is a chromosome?",
+            options: ["A packaged structure of DNA", "A type of protein only", "A body organ", "A single atom"],
+            answer: 0,
+            why: "Chromosomes are organized structures made largely of DNA and proteins."
+          }
+        ],
+        plan: [
+          "Review the difference between DNA, genes, and chromosomes.",
+          "Draw a simple inheritance square for one trait.",
+          "Teach the topic back in 2 minutes without notes."
+        ]
+      }
+    };
+
+    const topicInput = document.getElementById('topic');
+    const levelInput = document.getElementById('level');
+    const goalInput = document.getElementById('goal');
+    const overview = document.getElementById('overview');
+    const quizEl = document.getElementById('quiz');
+    const resultsEl = document.getElementById('results');
+    const planEl = document.getElementById('plan');
+    const effectLayer = document.getElementById('effectLayer');
+    const generateBtn = document.getElementById('generateBtn');
+    const aiGenerateBtn = document.getElementById('aiGenerateBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const newRoundBtn = document.getElementById('newRoundBtn');
+    const challengeBtn = document.getElementById('challengeBtn');
+    const resetChallengeBtn = document.getElementById('resetChallengeBtn');
+    const modeValue = document.getElementById('modeValue');
+    const timerValue = document.getElementById('timerValue');
+    const streakValue = document.getElementById('streakValue');
+
+    let current = null;
+    let userAnswers = [];
+    let challengeMode = false;
+    let streak = 0;
+    let timer = null;
+    let timeLeft = 45;
+    let challengeResolved = false;
+
+    function shuffleArray(items) {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function pickQuestions(pool, count = 3) {
+      return shuffleArray(pool).slice(0, Math.min(count, pool.length)).map(item => ({ ...item }));
+    }
+
+    function resolveTopic(rawTopic) {
+      const exact = topicPresets[rawTopic];
+      if (exact) return { topic: rawTopic, data: { ...exact, quiz: pickQuestions(exact.quizPool) } };
+      const keys = Object.keys(topicPresets);
+      const fallback = keys.find(k => k.toLowerCase().includes(rawTopic.toLowerCase())) || keys[0];
+      const data = topicPresets[fallback];
+      return { topic: rawTopic || fallback, data: { ...data, quiz: pickQuestions(data.quizPool) } };
+    }
+
+    function renderOverview(topic, data) {
+      overview.innerHTML = `
+        <h3>${topic}</h3>
+        <p class="muted">${data.summary}</p>
+        <div>${data.concepts.map(c => `<span class="pill">${c}</span>`).join('')}</div>
+        <p class="muted">Level: <strong>${levelInput.value}</strong><br/>Goal: ${goalInput.value}</p>
+      `;
+    }
+
+    function updateHud() {
+      modeValue.textContent = challengeMode ? 'Challenge' : 'Practice';
+      timerValue.textContent = challengeMode ? `${timeLeft}s` : '--';
+      timerValue.classList.toggle('timer-hot', challengeMode && timeLeft <= 10);
+      streakValue.textContent = streak;
+    }
+
+    function stopTimer() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    }
+
+    function resolveChallenge(success) {
+      if (!challengeMode || challengeResolved) return;
+      challengeResolved = true;
+      stopTimer();
+      streak = success ? streak + 1 : 0;
+      updateHud();
+      const note = success
+        ? '<p class="muted">Challenge cleared. Streak increased, nice.</p>'
+        : '<p class="muted">Challenge missed. Streak reset. Hit Start challenge mode to try again.</p>';
+      resultsEl.innerHTML += note;
+      if (success) celebrateSuccess(); else triggerFailEffects();
+    }
+
+    function startChallenge() {
+      challengeMode = true;
+      challengeResolved = false;
+      timeLeft = 45;
+      userAnswers = new Array(current.data.quiz.length).fill(null);
+      renderQuiz(current.data);
+      updateResults(current.data);
+      updateHud();
+      stopTimer();
+      timer = setInterval(() => {
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          updateHud();
+          stopTimer();
+          resolveChallenge(false);
+        }
+      }, 1000);
+    }
+
+    function renderQuiz(data) {
+      userAnswers = new Array(data.quiz.length).fill(null);
+      quizEl.innerHTML = '';
+      data.quiz.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="question">${idx + 1}. ${item.q}</div>
+          <div class="choices">
+            ${item.options.map((opt, optIdx) => `<button class="choice" data-q="${idx}" data-opt="${optIdx}">${opt}</button>`).join('')}
+          </div>
+          <div class="muted" id="explain-${idx}"></div>
+        `;
+        quizEl.appendChild(card);
+      });
+
+      document.querySelectorAll('.choice').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const q = Number(btn.dataset.q);
+          const opt = Number(btn.dataset.opt);
+          userAnswers[q] = opt;
+          [...btn.parentElement.children].forEach(el => el.classList.remove('correct', 'wrong'));
+          const correct = data.quiz[q].answer;
+          const gotItRight = opt === correct;
+          btn.classList.add(gotItRight ? 'correct' : 'wrong');
+          const correctBtn = [...btn.parentElement.children][correct];
+          if (correctBtn) correctBtn.classList.add('correct');
+          document.getElementById(`explain-${q}`).textContent = data.quiz[q].why;
+          celebrateQuestion(gotItRight);
+          updateResults(data);
+          const allAnswered = userAnswers.every(v => v !== null);
+          const allCorrect = userAnswers.every((ans, idx) => ans === data.quiz[idx].answer);
+          if (challengeMode && allAnswered) resolveChallenge(allCorrect);
+        });
+      });
+    }
+
+    function updateResults(data) {
+      const answered = userAnswers.filter(v => v !== null).length;
+      const correct = userAnswers.reduce((sum, ans, idx) => sum + (ans === data.quiz[idx].answer ? 1 : 0), 0);
+      if (!answered) {
+        resultsEl.innerHTML = '<div class="muted">Answer the quiz to see your score and explanations.</div>';
+        return;
+      }
+      const pct = Math.round((correct / data.quiz.length) * 100);
+      const message = pct === 100 ? 'Strong grasp.' : pct >= 67 ? 'Good base, a little more repetition will lock it in.' : 'Good start. Focus on the core concepts, then retry.';
+      resultsEl.innerHTML = `
+        <div class="score">${correct}/${data.quiz.length}</div>
+        <p>${message}</p>
+        <p class="muted">You answered ${answered} question${answered === 1 ? '' : 's'}. This section shows how an app can give feedback immediately, like a lightweight tutor.</p>
+      `;
+    }
+
+    function renderPlan(data) {
+      planEl.innerHTML = `<ol class="plan">${data.plan.map(step => `<li>${step}</li>`).join('')}</ol>`;
+    }
+
+    function makeBurst(x, y, color) {
+      for (let i = 0; i < 24; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'burst';
+        dot.style.left = `${x}px`;
+        dot.style.top = `${y}px`;
+        dot.style.background = color;
+        dot.style.setProperty('--dx', `${(Math.random() - 0.5) * 260}px`);
+        dot.style.setProperty('--dy', `${(Math.random() - 0.5) * 260}px`);
+        effectLayer.appendChild(dot);
+        setTimeout(() => dot.remove(), 950);
+      }
+    }
+
+    function flashScreen(className) {
+      const flash = document.createElement('div');
+      flash.className = `${className} effect-layer`;
+      effectLayer.appendChild(flash);
+      setTimeout(() => flash.remove(), 700);
+    }
+
+    function playTone(type) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (type === 'success') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.18);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.56);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(180, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + 0.35);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.22, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.42);
+      }
+      setTimeout(() => ctx.close(), 700);
+    }
+
+    function sayLine(text) {
+      if (!('speechSynthesis' in window)) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+      const preferred = voices.find(v => /en-US|Samantha|Google US English|Daniel/i.test(`${v.lang} ${v.name}`)) || voices[0];
+      if (preferred) utterance.voice = preferred;
+      utterance.pitch = 1.2;
+      utterance.rate = 1.02;
+      utterance.volume = 1;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function celebrateSuccess() {
+      flashScreen('flash-good');
+      const bursts = [[window.innerWidth * 0.25, window.innerHeight * 0.28], [window.innerWidth * 0.5, window.innerHeight * 0.18], [window.innerWidth * 0.75, window.innerHeight * 0.3]];
+      bursts.forEach(([x, y], idx) => setTimeout(() => makeBurst(x, y, idx % 2 ? '#6ee7ff' : '#ffd54a'), idx * 120));
+      const text = document.createElement('div');
+      text.className = 'ka-chow';
+      text.textContent = 'Ka-chow!';
+      effectLayer.appendChild(text);
+      setTimeout(() => text.remove(), 1300);
+      playTone('success');
+      sayLine('Ka-chow!');
+    }
+
+    function triggerFailEffects() {
+      flashScreen('flash-bad');
+      for (let i = 0; i < 28; i++) {
+        const drop = document.createElement('div');
+        drop.className = 'drop';
+        drop.style.left = `${Math.random() * window.innerWidth}px`;
+        drop.style.animationDelay = `${Math.random() * 0.4}s`;
+        effectLayer.appendChild(drop);
+        setTimeout(() => drop.remove(), 1500);
+      }
+      playTone('fail');
+      sayLine('Bummer, that one stinks.');
+    }
+
+    function celebrateQuestion(correct) {
+      if (correct) {
+        makeBurst(window.innerWidth * (0.25 + Math.random() * 0.5), window.innerHeight * (0.2 + Math.random() * 0.2), '#6ee7ff');
+        playTone('success');
+        sayLine('Ka-chow!');
+      } else {
+        for (let i = 0; i < 8; i++) {
+          const drop = document.createElement('div');
+          drop.className = 'drop';
+          drop.style.left = `${Math.random() * window.innerWidth}px`;
+          drop.style.animationDelay = `${Math.random() * 0.15}s`;
+          effectLayer.appendChild(drop);
+          setTimeout(() => drop.remove(), 1500);
+        }
+        playTone('fail');
+        sayLine('Uh oh, stinky.');
+      }
+    }
+
+    function buildDynamicTopic(topic, level, goal) {
+      const cleanTopic = topic || 'STEM concept';
+      const levelLower = level.toLowerCase();
+      const goalLine = goal?.trim() || `Understand ${cleanTopic} clearly.`;
+      const title = cleanTopic.charAt(0).toUpperCase() + cleanTopic.slice(1);
+      const genericSummary = `${title} is a ${levelLower}-level topic. This demo simulates how an AI app can turn a plain-English request into a custom learning session.`;
+      const words = cleanTopic.split(/\s+/).filter(Boolean);
+      const keywordA = words[0] || 'core idea';
+      const keywordB = words[1] || 'real-world use';
+      const keywordC = words[2] || 'problem solving';
+      const quizPool = [
+        {
+          q: `Which answer best describes the main goal of studying ${title}?`,
+          options: [
+            `Memorizing random facts about ${title}`,
+            `Understanding the core principles and how to apply them`,
+            `Avoiding all math or logic`,
+            `Only learning history, never use cases`
+          ],
+          answer: 1,
+          why: `A strong first step is understanding the core ideas and knowing where they apply.`
+        },
+        {
+          q: `What is the best way to get better at ${title}?`,
+          options: [
+            `Read one definition and stop`,
+            `Practice with examples, feedback, and explanation`,
+            `Skip the fundamentals`,
+            `Only watch short clips with no notes`
+          ],
+          answer: 1,
+          why: `Learning sticks when you combine explanation with active practice and correction.`
+        },
+        {
+          q: `Why might ${title} matter in STEM fields?`,
+          options: [
+            `It helps connect theory to real problems`,
+            `It replaces all other subjects`,
+            `It only matters in one tiny niche`,
+            `It removes the need for experiments`
+          ],
+          answer: 0,
+          why: `${title} usually matters because STEM depends on applying ideas to real systems, data, or experiments.`
+        },
+        {
+          q: `Which habit would most improve learning in ${title}?`,
+          options: [
+            `Testing yourself with short explanations and examples`,
+            `Only skimming headlines`,
+            `Ignoring mistakes`,
+            `Avoiding practice completely`
+          ],
+          answer: 0,
+          why: `Active recall and practice are usually the fastest path to real understanding.`
+        },
+        {
+          q: `What is a smart next step after learning the basics of ${title}?`,
+          options: [
+            `Apply it to a small real problem`,
+            `Assume you have mastered it forever`,
+            `Avoid all feedback`,
+            `Delete your notes immediately`
+          ],
+          answer: 0,
+          why: `Applying a concept to a real example is what turns information into skill.`
+        }
+      ];
+      return {
+        summary: genericSummary,
+        concepts: [
+          `${title} basics`,
+          `${keywordA} in practice`,
+          `${keywordB} and ${keywordC}`
+        ],
+        quiz: pickQuestions(quizPool),
+        plan: [
+          `Spend 10 minutes defining ${title} in your own words.`,
+          `Work through 2 or 3 example problems or applications involving ${keywordA}.`,
+          `Teach back what you learned about ${title} and how it connects to: ${goalLine}`
+        ]
+      };
+    }
+
+    function generate(useDynamic = false) {
+      const rawTopic = topicInput.value.trim();
+      current = useDynamic ? { topic: rawTopic, data: buildDynamicTopic(rawTopic, levelInput.value, goalInput.value) } : resolveTopic(rawTopic);
+      renderOverview(current.topic, current.data);
+      renderQuiz(current.data);
+      renderPlan(current.data);
+      updateResults(current.data);
+    }
+
+    newRoundBtn.addEventListener('click', () => {
+      challengeMode = false;
+      stopTimer();
+      const isPreset = !!topicPresets[topicInput.value.trim()];
+      generate(!isPreset);
+      updateHud();
+    });
+
+    shuffleBtn.addEventListener('click', () => {
+      const topics = Object.keys(topicPresets);
+      const next = topics[Math.floor(Math.random() * topics.length)];
+      topicInput.value = next;
+      goalInput.value = `I want to understand ${next.toLowerCase()} well enough to explain it clearly.`;
+      challengeMode = false;
+      stopTimer();
+      generate();
+      updateHud();
+    });
+
+    generateBtn.addEventListener('click', () => {
+      challengeMode = false;
+      stopTimer();
+      generate(false);
+      updateHud();
+    });
+    aiGenerateBtn.addEventListener('click', () => {
+      challengeMode = false;
+      stopTimer();
+      generate(true);
+      updateHud();
+    });
+    challengeBtn.addEventListener('click', () => startChallenge());
+    resetChallengeBtn.addEventListener('click', () => {
+      streak = 0;
+      challengeMode = false;
+      stopTimer();
+      updateHud();
+      updateResults(current.data);
+    });
+    generate();
+    updateHud();
+  </script>
+</body>
+</html>
