@@ -1,0 +1,11 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+node_modules/
+frontend/dist/
+dist/
+.DS_Store
+nohup.out

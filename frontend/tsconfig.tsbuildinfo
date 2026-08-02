@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/components.tsx","./src/main.tsx","./src/types.ts","./src/useHouse.tsx","./src/screens/Climate.tsx","./src/screens/Evening.tsx","./src/screens/Now.tsx","./src/screens/Sleep.tsx","./src/screens/System.tsx"],"version":"5.9.3"}
