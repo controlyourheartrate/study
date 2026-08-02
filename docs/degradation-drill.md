@@ -36,10 +36,10 @@ which runs in the normal test suite.
 ✓ live session established (green dot, no stale banner)
 ✓ HA link severed → honest banner: "Home Assistant unreachable — showing last
   known state from just now. Native schedules remain in control."
-✓ last-known state still shown (indoor 65° in), as_of frozen at 2026-08-02T07:35:29Z
+✓ last-known state still shown (indoor 68° in), as_of frozen at 2026-08-02T13:11:06Z
 ✓ as_of did not advance while disconnected (no fake freshness)
 ✓ link restored → banner cleared, live dot back, same page instance (no refresh)
-✓ state refreshed after reconnect (as_of 2026-08-02T07:35:37Z)
+✓ state refreshed after reconnect (as_of 2026-08-02T13:11:10Z)
 ```
 
 | Live | HA down | Recovered |

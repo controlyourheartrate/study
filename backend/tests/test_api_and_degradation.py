@@ -114,6 +114,23 @@ async def test_pin_auth_gates_api_and_stamps_audit_log(tmp_path):
             assert records[0]["issued_by"] == "Blake"
 
 
+def test_ws_rejects_unauthenticated_with_close_code_4401(tmp_path):
+    """The 4401 must arrive as a close frame the browser can read — a
+    pre-accept close would surface as an opaque 1006."""
+    import pytest
+    from starlette.testclient import TestClient
+    from starlette.websockets import WebSocketDisconnect
+
+    settings = make_settings(auth_mode="pin", family_pin="9999",
+                             database_url=f"sqlite+aiosqlite:///{tmp_path}/ws.db")
+    app = create_app(settings, ha_client=FakeHA(), clock=FakeClock(), serve_static=False)
+    with TestClient(app) as client:
+        with pytest.raises(WebSocketDisconnect) as exc:
+            with client.websocket_connect("/api/ws") as ws:
+                ws.receive_text()
+        assert exc.value.code == 4401
+
+
 async def test_debug_endpoints_absent_outside_mock_mode(env):
     # env uses FakeHA (not MockHAClient) → debug surface must 404
     r = await env.client.post("/api/debug/ha/disconnect")

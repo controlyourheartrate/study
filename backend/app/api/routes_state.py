@@ -24,6 +24,9 @@ async def get_state(request: Request, _user: str = Depends(current_user)):
 async def ws_endpoint(websocket: WebSocket):
     ctx = websocket.app.state.ctx
     if ws_user(websocket) is None:
+        # Accept first: closing pre-accept becomes an HTTP 403 handshake
+        # rejection and the browser would only ever see code 1006.
+        await websocket.accept()
         await websocket.close(code=4401)
         return
     await websocket.accept()

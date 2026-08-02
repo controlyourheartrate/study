@@ -44,6 +44,7 @@ export function HouseProvider({ children }: { children: React.ReactNode }) {
   const [house, setHouse] = useState<HouseState | null>(cached.current?.house ?? null)
   const [savedAt, setSavedAt] = useState<string | null>(cached.current?.savedAt ?? null)
   const [wsUp, setWsUp] = useState(false)
+  const [everFailed, setEverFailed] = useState(false) // a connect attempt genuinely failed
   const [authNeeded, setAuthNeeded] = useState(false)
   const [epoch, setEpoch] = useState(0) // bump to force a fresh connection (after login)
 
@@ -59,6 +60,7 @@ export function HouseProvider({ children }: { children: React.ReactNode }) {
       ws.onopen = () => {
         tries = 0
         setWsUp(true)
+        setEverFailed(false)
       }
       ws.onmessage = (ev) => {
         const msg = JSON.parse(ev.data)
@@ -78,6 +80,7 @@ export function HouseProvider({ children }: { children: React.ReactNode }) {
           setAuthNeeded(true)
           return
         }
+        setEverFailed(true)
         timer = setTimeout(connect, Math.min(30_000, 1000 * 2 ** tries++))
       }
       ws.onerror = () => ws?.close()
@@ -94,8 +97,10 @@ export function HouseProvider({ children }: { children: React.ReactNode }) {
     }
   }, [epoch])
 
+  // Cached-state launches show a neutral "connecting" until an attempt has
+  // actually failed — no alarming banner during a normal app open.
   const link: LinkStatus = !wsUp
-    ? (house ? 'app-offline' : 'connecting')
+    ? (everFailed && house ? 'app-offline' : 'connecting')
     : house && !house.ha_connected ? 'ha-down' : 'live'
 
   const reconnect = () => {

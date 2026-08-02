@@ -1,12 +1,21 @@
+import { useState } from 'react'
 import { del } from '../api'
 import { Card, CommandBadge, Countdown, OverrideChip, Pill, fmtAge } from '../components'
 import { useHouse } from '../useHouse'
 
 export default function Now() {
   const { house, link } = useHouse()
+  const [cancelError, setCancelError] = useState('')
   if (!house) return <Card><p className="muted">Waiting for first state…</p></Card>
 
-  const cancel = (id: number) => del(`/api/overrides/${id}`).catch(() => {})
+  const cancel = async (id: number) => {
+    setCancelError('')
+    try {
+      await del(`/api/overrides/${id}`)
+    } catch (e) {
+      setCancelError(e instanceof Error ? e.message : 'could not end the override')
+    }
+  }
   const th = house.climate
   const dot = link === 'live' ? 'ok' : 'stale'
 
@@ -94,8 +103,9 @@ export default function Now() {
       {house.active_overrides.length > 0 && (
         <Card title="Active overrides">
           {house.active_overrides.map(ov => (
-            <OverrideChip key={ov.id} ov={ov} onCancel={cancel} />
+            <OverrideChip key={ov.id} ov={ov} onCancel={cancel} disabled={link !== 'live'} />
           ))}
+          {cancelError && <p className="error">{cancelError}</p>}
         </Card>
       )}
     </>

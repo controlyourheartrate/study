@@ -38,7 +38,14 @@ function SideCard({ side, canAct }: { side: SleepSideView; canAct: boolean }) {
       setBusy(false)
     }
   }
-  const cancel = (id: number) => del(`/api/overrides/${id}`).catch(() => {})
+  const cancel = async (id: number) => {
+    setError('')
+    try {
+      await del(`/api/overrides/${id}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'could not end the override')
+    }
+  }
 
   return (
     <Card title={side.label} className="sleep-card">
@@ -64,7 +71,7 @@ function SideCard({ side, canAct }: { side: SleepSideView; canAct: boolean }) {
           <ScheduleSparkline points={side.schedule} currentTarget={side.target_f} />
 
           {side.override ? (
-            <OverrideChip ov={side.override} onCancel={cancel} />
+            <OverrideChip ov={side.override} onCancel={cancel} disabled={!canAct} />
           ) : (
             <p className="muted">On tonight's schedule ({base}° now)</p>
           )}

@@ -193,6 +193,8 @@ class MockHAClient:
         task.add_done_callback(self._pending.discard)
 
     async def _fire_state(self, st: EntityState) -> None:
+        if self._severed:  # a cut HA link delivers nothing, whatever the caller
+            return
         for cb in self._state_cbs:
             await cb(st)
 
@@ -323,8 +325,10 @@ class MockHAClient:
                 if st is None:
                     continue
                 if down and st.available:
+                    attrs = dict(st.attributes)
+                    attrs["_prior_state"] = st.state  # restored verbatim later
                     self._states[entity_id] = EntityState(
-                        entity_id, "unavailable", dict(st.attributes), self._now())
+                        entity_id, "unavailable", attrs, self._now())
                     await self._fire_state(self._states[entity_id])
                 elif not down and not st.available:
                     restored = dict(st.attributes)

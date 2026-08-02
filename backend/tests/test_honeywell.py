@@ -2,7 +2,7 @@
 until the thermostat reports the new setpoint."""
 import asyncio
 
-from app.models import CommandStatus, Override, OverrideStatus
+from app.models import CommandStatus, Override, OverrideKind, OverrideStatus
 
 
 async def wait_commander_idle(env):
@@ -78,6 +78,26 @@ async def test_confirm_via_state_feed_tolerance(env):
     assert ov.command_status == CommandStatus.confirmed
 
 
+async def test_rehydrate_relaunches_unconfirmed_commands(env):
+    """A climate hold whose command was in flight when the process died is
+    confirmed (or failed) after restart, not silently forgotten."""
+    from datetime import timedelta
+    async with env.ctx.sessions() as s:
+        s.add(Override(kind=OverrideKind.climate_hold, target="climate.thermostat",
+                       payload={"target_f": 71.0, "hours": 2}, issued_by="Blake",
+                       issued_at=env.clock(), expires_at=env.clock() + timedelta(hours=2),
+                       command_status=CommandStatus.pending))
+        await s.commit()
+    n = await env.ctx.overrides.rehydrate_inflight_commands()
+    assert n == 1
+    await wait_commander_idle(env)
+    async with env.ctx.sessions() as s:
+        from sqlalchemy import select
+        ov = (await s.scalars(select(Override))).first()
+    assert ov.command_status == CommandStatus.confirmed
+    assert env.ha.states["climate.thermostat"].attributes["temperature"] == 71.0
+
+
 async def test_cancelled_mid_flight_stops_retrying(env):
     env.ha.swallow_set_temperature = 99
     slow = asyncio.Event()
@@ -93,5 +113,6 @@ async def test_cancelled_mid_flight_stops_retrying(env):
     await wait_commander_idle(env)
     ov = await get_override(env, ov_id)
     assert ov.status == OverrideStatus.cancelled
-    # commander must not have kept hammering after cancellation
-    assert len(env.ha.calls_for("climate", "set_temperature")) == 1
+    # cancel aborts the commander: nothing may be sent after it (the abort can
+    # even beat the first attempt, hence <= 1)
+    assert len(env.ha.calls_for("climate", "set_temperature")) <= 1

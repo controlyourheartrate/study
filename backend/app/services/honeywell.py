@@ -38,11 +38,28 @@ class ClimateCommander:
         # triggers an immediate revert instead of waiting for the next tick.
         self.trigger_sweep: Callable[[], Awaitable[int]] | None = None
         self._tasks: set[asyncio.Task] = set()
+        self._by_override: dict[int, asyncio.Task] = {}
 
     def launch(self, override_id: int, entity_id: str, target_f: float) -> None:
         task = asyncio.create_task(self.set_and_confirm(override_id, entity_id, target_f))
         self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
+        self._by_override[override_id] = task
+        def _done(t: asyncio.Task) -> None:
+            self._tasks.discard(t)
+            if self._by_override.get(override_id) is t:
+                del self._by_override[override_id]
+        task.add_done_callback(_done)
+
+    async def abort(self, override_id: int) -> None:
+        """Stop the confirm-and-retry loop for an override so no further
+        set_temperature can be sent after its revert. Safe to call from the
+        loop's own failure path (never cancels the current task)."""
+        task = self._by_override.get(override_id)
+        if task is None or task is asyncio.current_task():
+            return
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
 
     async def stop(self) -> None:
         for task in list(self._tasks):

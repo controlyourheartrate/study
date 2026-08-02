@@ -62,8 +62,10 @@ python3 scripts/degradation_drill.py            # see docs/degradation-drill.md
 ```
 
 - Override expiry is fail-closed: a due override is retried with capped backoff
-  until HA confirms the revert; it is never marked done otherwise
-  (`tests/test_override_expiry.py`).
+  until the revert is *confirmed* — for cloud climate targets that means the
+  entity's reported state shows the hold cleared, not merely that HA accepted
+  the call (TCC/Sleepme silently drop commands). It is never marked done
+  otherwise (`tests/test_override_expiry.py`).
 - Honeywell commands use issue → verify → retry (bounded) → surface failure
   honestly (`tests/test_honeywell.py`).
 - The HA WebSocket client reconnects with exponential backoff and re-snapshots

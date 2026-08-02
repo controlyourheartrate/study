@@ -11,7 +11,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { 'content-type': 'application/json' },
     ...init,
   })
-  if (res.status === 401) {
+  // Login's own 401 must fall through so the form can show the real reason.
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
     window.dispatchEvent(new Event('hestia:unauthorized'))
     throw new ApiError(401, 'sign in required')
   }

@@ -86,6 +86,35 @@ async def test_subsystem_unavailability(mock):
     assert states["climate.dock_pro_blake"].available
 
 
+async def test_unavailability_roundtrip_preserves_prior_state(mock):
+    """Entities come back in the state they had, not a hardcoded default."""
+    assert (await mock.get_states_dict())["climate.thermostat"].state == "heat"
+    await mock.debug_set_subsystem("honeywell", False)
+    assert (await mock.get_states_dict())["climate.thermostat"].state == "unavailable"
+    await mock.debug_set_subsystem("honeywell", True)
+    st = (await mock.get_states_dict())["climate.thermostat"]
+    assert st.state == "heat"
+    assert "_prior_state" not in st.attributes
+
+    await mock.debug_set_subsystem("alexa", False)
+    await mock.debug_set_subsystem("alexa", True)
+    assert (await mock.get_states_dict())["binary_sensor.cloud_connected"].state == "on"
+
+
+async def test_no_state_events_while_severed(mock):
+    events = []
+
+    async def on_state(st):
+        events.append(st.entity_id)
+
+    mock.on_state_changed(on_state)
+    await mock.debug_sever()
+    events.clear()
+    await mock.debug_set_subsystem("sleepme", False)  # mutates, must not emit
+    assert events == []
+    await mock.debug_restore()
+
+
 async def test_evening_scripts_drive_mode(mock):
     await mock.call_service("script", "turn_on", {"entity_id": "script.hestia_late_evening"})
     assert (await mock.get_states_dict())["input_select.evening_mode"].state == "late"

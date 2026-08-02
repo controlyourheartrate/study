@@ -83,6 +83,7 @@ def create_app(settings: Settings | None = None, *, ha_client=None,
         await broker.start()
         await ha.start()
         await engine.start()
+        await overrides.rehydrate_inflight_commands()
         await snapshots.start()
         yield
         await snapshots.stop()

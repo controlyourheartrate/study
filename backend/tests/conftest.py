@@ -35,6 +35,7 @@ class FakeHA:
         self.calls: list[tuple[str, str, dict]] = []
         self.fail_all = False          # every service call raises HAError
         self.swallow_set_temperature = 0   # next N set_temperature calls are silently dropped
+        self.swallow_set_preset_mode = 0   # next N revert calls accepted but not applied
         self.apply_commands = True     # applying updates the entity + fires the state callback
         self._state_cbs = []
         self._conn_cbs = []
@@ -93,6 +94,9 @@ class FakeHA:
             if self.apply_commands:
                 await self.apply_temperature(data["entity_id"], float(data["temperature"]))
         elif domain == "climate" and service == "set_preset_mode":
+            if self.swallow_set_preset_mode > 0:
+                self.swallow_set_preset_mode -= 1
+                return
             entity = data["entity_id"]
             st = self.states.get(entity)
             if st and self.apply_commands:

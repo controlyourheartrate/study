@@ -81,7 +81,9 @@ export function Stepper(props: { value: number; onChange: (v: number) => void; s
   )
 }
 
-export function OverrideChip({ ov, onCancel }: { ov: OverrideInfo; onCancel?: (id: number) => void }) {
+export function OverrideChip({ ov, onCancel, disabled }: {
+  ov: OverrideInfo; onCancel?: (id: number) => void; disabled?: boolean
+}) {
   const failing = ov.status === 'revert_failed'
   return (
     <div className={`override-chip ${failing ? 'override-failing' : ''}`}>
@@ -95,7 +97,8 @@ export function OverrideChip({ ov, onCancel }: { ov: OverrideInfo; onCancel?: (i
           : <Countdown until={ov.expires_at} />}
         <CommandBadge ov={ov} />
         {onCancel && ov.status === 'active' && (
-          <button className="link-btn" onClick={() => onCancel(ov.id)}>End now</button>
+          <button className="link-btn" disabled={disabled}
+            onClick={() => onCancel(ov.id)}>End now</button>
         )}
       </div>
     </div>

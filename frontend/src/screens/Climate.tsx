@@ -28,7 +28,14 @@ export default function Climate() {
       setBusy(false)
     }
   }
-  const cancel = (id: number) => del(`/api/overrides/${id}`).catch(() => {})
+  const cancel = async (id: number) => {
+    setError('')
+    try {
+      await del(`/api/overrides/${id}`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'could not end the hold')
+    }
+  }
 
   return (
     <>
@@ -76,9 +83,11 @@ export default function Climate() {
                 : <Countdown until={th.hold.expires_at} />}
               <CommandBadge ov={th.hold} />
               {th.hold.status === 'active' && (
-                <button className="link-btn" onClick={() => cancel(th.hold!.id)}>End hold</button>
+                <button className="link-btn" disabled={link !== 'live'}
+                  onClick={() => cancel(th.hold!.id)}>End hold</button>
               )}
             </div>
+            {error && <p className="error">{error}</p>}
             {th.hold.command_status === 'failed' && (
               <p className="error">The thermostat never confirmed this setpoint. The hold was
                 closed out and the schedule re-asserted — the TCC cloud does this sometimes;

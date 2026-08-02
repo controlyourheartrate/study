@@ -1,5 +1,6 @@
 """The one thing that must never fail open: every override expires and
 actually reverts, even across failures and restarts."""
+import asyncio
 from datetime import timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -222,6 +223,70 @@ async def test_sleep_override_rejected_when_dock_unavailable(env):
                               json={"side": "blake", "delta_f": -2})
     assert r.status_code == 409
     assert "native schedule" in r.json()["detail"]
+
+
+async def test_swallowed_revert_stays_fail_closed(env):
+    """TCC accepting the revert call is not enough — the override closes only
+    when the thermostat's state confirms the hold cleared."""
+    r = await env.client.post("/api/overrides/climate-hold", json={"target_f": 70, "hours": 2})
+    ov_id = r.json()["id"]
+    await asyncio.gather(*env.ctx.commander._tasks, return_exceptions=True)  # hold applied
+    env.clock.advance(hours=2, seconds=1)
+
+    env.ha.swallow_set_preset_mode = 1  # call succeeds at HA, device unchanged
+    await env.ctx.engine.sweep()
+    ov = await get_override(env, ov_id)
+    assert ov.status == OverrideStatus.revert_failed  # NOT expired
+    assert "not confirmed" in (ov.last_error or "")
+
+    env.clock.advance(seconds=6)
+    await env.ctx.engine.sweep()  # this revert applies for real
+    ov = await get_override(env, ov_id)
+    assert ov.status == OverrideStatus.expired
+    st = env.ha.states["climate.thermostat"]
+    assert st.attributes["preset_mode"] == "none"
+
+
+async def test_failed_sleep_issue_keeps_target_owned(env):
+    """A failed re-issue must neither orphan the previous override's revert
+    chain nor leave the possibly-landed command untracked."""
+    r1 = await env.client.post("/api/overrides/sleep-target",
+                               json={"side": "blake", "delta_f": -3})
+    assert r1.status_code == 200
+
+    env.ha.fail_all = True
+    r2 = await env.client.post("/api/overrides/sleep-target",
+                               json={"side": "blake", "delta_f": 1})
+    assert r2.status_code == 502
+    first = await get_override(env, r1.json()["id"])
+    assert first.status == OverrideStatus.active  # prior owner untouched
+    rows = await all_overrides(env)
+    second = next(o for o in rows if o.id != first.id)
+    assert second.status == OverrideStatus.revert_failed  # in the retry chain
+
+    env.ha.fail_all = False
+    await env.ctx.engine.sweep()  # re-asserts the schedule for the ambiguous command
+    second = await get_override(env, second.id)
+    assert second.status == OverrideStatus.failed
+    assert env.ha.calls_for("climate", "set_preset_mode")[-1][2]["entity_id"] == "climate.dock_pro_blake"
+    first = await get_override(env, first.id)
+    assert first.status == OverrideStatus.active  # still owned until wake
+
+
+async def test_evening_script_failure_is_fail_closed(env):
+    """The bounded row is durable before the script call; a failed call joins
+    the revert chain and baseline is re-asserted."""
+    env.ha.fail_all = True
+    r = await env.client.post("/api/overrides/evening", json={"mode": "late"})
+    assert r.status_code == 502
+    rows = await all_overrides(env)
+    assert len(rows) == 1 and rows[0].status == OverrideStatus.revert_failed
+
+    env.ha.fail_all = False
+    await env.ctx.engine.sweep()
+    ov = await get_override(env, rows[0].id)
+    assert ov.status == OverrideStatus.failed
+    assert env.ha.calls_for("script", "turn_on")[-1][2]["entity_id"] == "script.hestia_evening_resume"
 
 
 async def test_overrides_rejected_while_ha_disconnected(env):

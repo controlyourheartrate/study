@@ -44,11 +44,17 @@ now).
 
 **Fail-closed expiry.** The `OverrideEngine` sweeps every few seconds (and once
 at startup, catching anything that came due while Hestia was down). A due
-override whose revert call fails moves to `revert_failed` and is retried with
-capped exponential backoff *forever* — it is never marked expired until HA
-accepts the revert. The System screen and Now banner surface stuck reverts.
-User cancellation goes through the same path (`final_status` preserved), so a
-cancel during an HA outage also cannot fail open.
+override whose revert fails — or whose revert call was *accepted but the
+entity's reported state doesn't show the hold cleared* (TCC and Sleepme both
+silently drop commands) — moves to `revert_failed` and is retried with capped
+exponential backoff *forever*. It is never marked expired until the device
+state confirms the revert (evening scripts are HA-local, so delivery counts).
+The System screen and Now banner surface stuck reverts. User cancellation goes
+through the same path (`final_status` preserved), so a cancel during an HA
+outage also cannot fail open. Override rows are committed *before* HA is
+touched, and a failed issue joins the same revert chain instead of closing
+terminally — a crash or dropped command can't leave the device state untracked.
+In-flight Honeywell confirmations are re-launched at startup.
 
 **Honeywell confirm-and-retry.** TCC silently drops commands, so
 `ClimateCommander` issues `set_temperature`, waits, verifies the entity's

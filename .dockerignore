@@ -1,0 +1,11 @@
+**/node_modules
+**/__pycache__
+**/.venv
+venv/
+frontend/dist
+*.db
+.env
+.git
+docs/
+*.tsbuildinfo
+nohup.out

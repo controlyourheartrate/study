@@ -97,6 +97,8 @@ class StateBroker:
                 payload = {"type": "house", "house": await self.compose()}
             except Exception:
                 log.exception("failed to compose house state")
+                self._dirty.set()  # the requested broadcast must not be lost
+                await asyncio.sleep(1.0)
                 continue
             for q in list(self._clients):
                 if q.full():  # latest wins; a slow phone never backs up the broker
